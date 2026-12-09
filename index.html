@@ -397,7 +397,7 @@
           overlay.classList.add('active');
         }
 
-        const jingle = document.querySelector('#fairy-sparkle');
+        const jingle = document.querySelector('#house-jingle');
         if (jingle) {
           jingle.currentTime = 0;
           jingle.play().catch(e => console.log("Jingle playback error:", e));
@@ -409,7 +409,7 @@
           this.mixer = null;
           this.clips = [];
           this.meshes = {};
-          this.playedOnce = {}; // Tracks whether each prop has already animated once
+          this.playedOnce = {};
 
           this.el.addEventListener('model-loaded', (e) => {
             const model = e.detail.model;
@@ -418,7 +418,6 @@
 
             console.log('Loaded clips:', this.clips.map(c => c.name));
 
-            // Hide all props initially until their buttons are pressed
             Object.entries(PROP_CONFIG).forEach(([key, cfg]) => {
               const obj = model.getObjectByName(cfg.meshName);
               if (obj) {
@@ -460,7 +459,6 @@
             }
           };
 
-          // Play speech audio every time button is pressed
           const audioEl = document.querySelector(cfg.audioId);
           if (audioEl) {
             audioEl.currentTime = 0;
@@ -480,7 +478,6 @@
             audioDone = true;
           }
 
-          // Play animation ONLY once and hold on final frame (no looping, no replay)
           if (!this.playedOnce[key] && this.mixer) {
             const clip = THREE.AnimationClip.findByName(this.clips, cfg.clipName);
             if (clip) {
@@ -499,6 +496,7 @@
               this.mixer.addEventListener('finished', handleAnimFinished);
 
               action.play();
+              this.mixer.update(0.001); // Render initial animated pose immediately
               this.playedOnce[key] = true;
             } else {
               console.warn(`Animation clip not found in GLB: "${cfg.clipName}"`);
@@ -611,7 +609,6 @@
         }
       }
 
-      // Graphics Quality Controller ('high' vs 'low')
       let currentGfxQuality = localStorage.getItem('tnt_gfx_quality') || 'high';
 
       function applyGraphicsQuality(quality) {
@@ -620,10 +617,10 @@
 
         if (btn) {
           if (quality === 'low') {
-            btn.innerHTML = '<span class="btn-emoji"></span> Graphics: Low';
+            btn.innerHTML = '<span class="btn-emoji">⚡</span> Graphics: Low';
             btn.classList.add('low-mode');
           } else {
-            btn.innerHTML = '<span class="btn-emoji"></span> Graphics: High';
+            btn.innerHTML = '<span class="btn-emoji">✨</span> Graphics: High';
             btn.classList.remove('low-mode');
           }
         }
@@ -632,7 +629,6 @@
           const renderer = sceneEl.renderer;
           const targetDpr = quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
           renderer.setPixelRatio(targetDpr);
-          renderer.setSize(window.innerWidth, window.innerHeight, false);
         }
 
         localStorage.setItem('tnt_gfx_quality', quality);
@@ -692,7 +688,7 @@
     </div>
 
     <button id="gfx-toggle-btn" onclick="toggleGraphicsQuality()" aria-label="Toggle Graphics Quality">
-      <span class="btn-emoji"></span> Graphics: High
+      <span class="btn-emoji">✨</span> Graphics: High
     </button>
 
     <!-- Bottom HUD Buttons -->
@@ -704,9 +700,9 @@
 
     <!-- AR Scene -->
     <a-scene 
-      mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 10; missTolerance: 10;"
+      mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 5; missTolerance: 5;"
       color-space="sRGB" 
-      renderer="colorManagement: true, physicallyCorrectLights: true" 
+      renderer="colorManagement: true, useLegacyLights: false" 
       vr-mode-ui="enabled: false" 
       device-orientation-permission-ui="enabled: false">
 

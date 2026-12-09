@@ -227,7 +227,6 @@
         border-color: #E8A838;
       }
 
-      /* Bottom Vocabulary Controls (Mobile-Optimized) */
       #controls-bar {
         position: fixed;
         bottom: calc(14px + env(safe-area-inset-bottom));
@@ -287,7 +286,6 @@
         line-height: 1;
       }
 
-      /* Compact mobile adjustments */
       @media (max-width: 480px) {
         .door-content {
           padding: 24px 18px;
@@ -386,6 +384,7 @@
           if (isPropPlaying) {
             btn.disabled = true;
           } else {
+            // Only already-completed buttons and the very next button in sequence are enabled
             btn.disabled = idx > unlockedCount;
           }
         });
@@ -411,13 +410,14 @@
           this.meshes = {};
           this.playedOnce = {};
 
-          this.el.addEventListener('model-loaded', (e) => {
-            const model = e.detail.model;
-            this.clips = e.detail.model.animations || this.el.getObject3D('mesh').animations || [];
+          const setupModel = (model) => {
+            if (!model || this.mixer) return;
+            this.clips = model.animations || this.el.getObject3D('mesh')?.animations || [];
             this.mixer = new THREE.AnimationMixer(model);
 
             console.log('Loaded clips:', this.clips.map(c => c.name));
 
+            // Hide all props initially until their buttons are pressed
             Object.entries(PROP_CONFIG).forEach(([key, cfg]) => {
               const obj = model.getObjectByName(cfg.meshName);
               if (obj) {
@@ -427,7 +427,17 @@
                 console.warn(`Mesh not found in GLB: "${cfg.meshName}"`);
               }
             });
+          };
+
+          this.el.addEventListener('model-loaded', (e) => {
+            const loadedModel = e.detail.model || this.el.getObject3D('mesh');
+            setupModel(loadedModel);
           });
+
+          const existingMesh = this.el.getObject3D('mesh');
+          if (existingMesh) {
+            setupModel(existingMesh);
+          }
         },
 
         tick: function (time, delta) {
@@ -459,6 +469,7 @@
             }
           };
 
+          // Play speech audio every time button is pressed
           const audioEl = document.querySelector(cfg.audioId);
           if (audioEl) {
             audioEl.currentTime = 0;
@@ -478,6 +489,7 @@
             audioDone = true;
           }
 
+          // Play animation ONLY once and hold on final frame (no looping, no replay)
           if (!this.playedOnce[key] && this.mixer) {
             const clip = THREE.AnimationClip.findByName(this.clips, cfg.clipName);
             if (clip) {
@@ -496,7 +508,6 @@
               this.mixer.addEventListener('finished', handleAnimFinished);
 
               action.play();
-              this.mixer.update(0.001); // Render initial animated pose immediately
               this.playedOnce[key] = true;
             } else {
               console.warn(`Animation clip not found in GLB: "${cfg.clipName}"`);
@@ -609,6 +620,7 @@
         }
       }
 
+      // Graphics Quality Controller ('high' vs 'low')
       let currentGfxQuality = localStorage.getItem('tnt_gfx_quality') || 'high';
 
       function applyGraphicsQuality(quality) {
@@ -617,10 +629,10 @@
 
         if (btn) {
           if (quality === 'low') {
-            btn.innerHTML = '<span class="btn-emoji">⚡</span> Graphics: Low';
+            btn.innerHTML = '<span class="btn-emoji"></span> Graphics: Low';
             btn.classList.add('low-mode');
           } else {
-            btn.innerHTML = '<span class="btn-emoji">✨</span> Graphics: High';
+            btn.innerHTML = '<span class="btn-emoji"></span> Graphics: High';
             btn.classList.remove('low-mode');
           }
         }
@@ -629,6 +641,7 @@
           const renderer = sceneEl.renderer;
           const targetDpr = quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
           renderer.setPixelRatio(targetDpr);
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
         }
 
         localStorage.setItem('tnt_gfx_quality', quality);
@@ -659,7 +672,6 @@
     <audio id="house-jingle" src="./audio/fairy-sparkle.mp3" preload="auto"></audio>
     <audio id="menu-door-audio" src="./audio/Opening-Door.wav" preload="auto"></audio>
 
-    <!-- Prop Speech Audio Files (in button order) -->
     <audio id="audio-pulang-bola" src="./audio/pulang bola.mp3" preload="auto"></audio>
     <audio id="audio-fast-car" src="./audio/fast car.mp3" preload="auto"></audio>
     <audio id="audio-drum-beat" src="./audio/drum beat.mp3" preload="auto"></audio>
@@ -688,7 +700,7 @@
     </div>
 
     <button id="gfx-toggle-btn" onclick="toggleGraphicsQuality()" aria-label="Toggle Graphics Quality">
-      <span class="btn-emoji">✨</span> Graphics: High
+      <span class="btn-emoji"></span> Graphics: High
     </button>
 
     <!-- Bottom HUD Buttons -->
@@ -700,9 +712,9 @@
 
     <!-- AR Scene -->
     <a-scene 
-      mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 5; missTolerance: 5;"
+      mindar-image="imageTargetSrc: ./targets.mind; filterMinCF : 0.0001; filterBeta: 0.001; warmupTolerance: 10; missTolerance: 10;"
       color-space="sRGB" 
-      renderer="colorManagement: true, useLegacyLights: false" 
+      renderer="colorManagement: true, physicallyCorrectLights: true" 
       vr-mode-ui="enabled: false" 
       device-orientation-permission-ui="enabled: false">
 
